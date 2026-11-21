@@ -1,0 +1,155 @@
+
+# ============================================================
+# Reusable .NET Build Template
+# Build -> Test -> Produce Artifacts
+# ============================================================
+
+parameters:
+  - name: poolName
+    type: string
+    default: 'devops-prac-managed-pool'
+
+  - name: dotnetVersion
+    type: string
+    default: '8.0.x'
+
+  - name: buildConfiguration
+    type: string
+    default: 'Release'
+
+  - name: solutionPath
+    type: string
+    default: '**/*.sln'
+
+  - name: testProjectPath
+    type: string
+    default: 'tests/**/*.csproj'
+
+  - name: webProjectPath
+    type: string
+    default: 'src/Web/Web.csproj'
+
+  - name: apiProjectPath
+    type: string
+    default: 'src/PublicApi/PublicApi.csproj'
+
+  - name: artifactName
+    type: string
+    default: 'drop'
+
+stages:
+
+# ------------------------------------------------------------
+# STAGE 1: BUILD
+# ------------------------------------------------------------
+- stage: Build
+  displayName: 'Stage 1: Build'
+  jobs:
+  - job: BuildJob
+    displayName: 'Compile Solution'
+    pool:
+      name: ${{ parameters.poolName }}
+    steps:
+
+    - task: UseDotNet@2
+      displayName: 'Install .NET SDK'
+      inputs:
+        packageType: 'sdk'
+        version: '${{ parameters.dotnetVersion }}'
+        installationPath: $(Agent.ToolsDirectory)/dotnet
+
+    - task: DotNetCoreCLI@2
+      displayName: 'Restore NuGet Packages'
+      inputs:
+        command: 'restore'
+        projects: '${{ parameters.solutionPath }}'
+
+    - task: DotNetCoreCLI@2
+      displayName: 'Build Solution'
+      inputs:
+        command: 'build'
+        projects: '${{ parameters.solutionPath }}'
+        arguments: '--configuration ${{ parameters.buildConfiguration }} --no-restore'
+
+
+# ------------------------------------------------------------
+# STAGE 2: TEST
+# ------------------------------------------------------------
+- stage: Test
+  displayName: 'Stage 2: Test'
+  dependsOn: Build
+  condition: succeeded()
+  jobs:
+  - job: TestJob
+    displayName: 'Run Automated Tests'
+    pool:
+      name: ${{ parameters.poolName }}
+    steps:
+
+    - task: UseDotNet@2
+      displayName: 'Install .NET SDK'
+      inputs:
+        packageType: 'sdk'
+        version: '${{ parameters.dotnetVersion }}'
+        installationPath: $(Agent.ToolsDirectory)/dotnet
+
+    - task: DotNetCoreCLI@2
+      displayName: 'Restore NuGet Packages'
+      inputs:
+        command: 'restore'
+        projects: '${{ parameters.solutionPath }}'
+
+    - task: DotNetCoreCLI@2
+      displayName: 'Run Tests and Collect Coverage'
+      inputs:
+        command: 'test'
+        projects: '${{ parameters.testProjectPath }}'
+        arguments: '--configuration ${{ parameters.buildConfiguration }} --collect:"XPlat Code Coverage"'
+        publishTestResults: true
+
+
+# ------------------------------------------------------------
+# STAGE 3: PRODUCE ARTIFACTS
+# ------------------------------------------------------------
+- stage: ProduceArtifacts
+  displayName: 'Stage 3: Produce Artifacts'
+  dependsOn: Test
+  condition: succeeded()
+  jobs:
+  - job: PackageAndPublishJob
+    displayName: 'Package and Publish Artifacts'
+    pool:
+      name: ${{ parameters.poolName }}
+    steps:
+
+    - task: UseDotNet@2
+      displayName: 'Install .NET SDK'
+      inputs:
+        packageType: 'sdk'
+        version: '${{ parameters.dotnetVersion }}'
+        installationPath: $(Agent.ToolsDirectory)/dotnet
+
+    - task: DotNetCoreCLI@2
+      displayName: 'Publish Web Application'
+      inputs:
+        command: 'publish'
+        publishWebProjects: false
+        projects: '${{ parameters.webProjectPath }}'
+        arguments: '--configuration ${{ parameters.buildConfiguration }} --output $(Build.ArtifactStagingDirectory)'
+        zipAfterPublish: true
+
+    - task: DotNetCoreCLI@2
+      displayName: 'Publish PublicApi Application'
+      inputs:
+        command: 'publish'
+        publishWebProjects: false
+        projects: '${{ parameters.apiProjectPath }}'
+        arguments: '--configuration ${{ parameters.buildConfiguration }} --output $(Build.ArtifactStagingDirectory)'
+        zipAfterPublish: true
+
+    - task: PublishBuildArtifacts@1
+      displayName: 'Publish Artifact'
+      inputs:
+        PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+        ArtifactName: '${{ parameters.artifactName }}'
+        publishLocation: 'Container'
