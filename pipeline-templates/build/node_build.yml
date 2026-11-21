@@ -1,7 +1,7 @@
 
 # ============================================================
 # Reusable Node.js Build Template
-# Build -> Test -> Produce Artifacts
+# Build -> Test & Security -> Produce Artifacts
 # ============================================================
 
 parameters:
@@ -20,6 +20,10 @@ parameters:
   - name: artifactName
     type: string
     default: 'drop'
+
+  - name: enableSecurityScan
+    type: boolean
+    default: true
 
 stages:
 
@@ -48,15 +52,15 @@ stages:
 
 
 # ------------------------------------------------------------
-# STAGE 2: TEST
+# STAGE 2: TEST & SECURITY SCANNING
 # ------------------------------------------------------------
 - stage: Test
-  displayName: 'Stage 2: Test'
+  displayName: 'Stage 2: Test & Security'
   dependsOn: Build
   condition: succeeded()
   jobs:
   - job: TestJob
-    displayName: 'Run Linting and Type Checking'
+    displayName: 'Run Tests & Security Scans'
     pool:
       name: ${{ parameters.poolName }}
     steps:
@@ -72,6 +76,23 @@ stages:
         npm run lint
         npx tsc --noEmit
       displayName: 'Run Lint and TypeScript Checks'
+
+    # Security Scanning: Code Vulnerabilities, Secrets (CredScan) & Dependencies (Trivy)
+    - ${{ if eq(parameters.enableSecurityScan, true) }}:
+      - task: MicrosoftSecurityDevOps@1
+        displayName: 'Microsoft Security DevOps Scan'
+        inputs:
+          categories: 'code,secrets,dependencies'
+          break: false
+
+      - task: PublishBuildArtifacts@1
+        displayName: 'Publish Security Analysis Logs (SARIF)'
+        condition: always()
+        continueOnError: true
+        inputs:
+          PathtoPublish: '$(Agent.BuildDirectory)/_msdo'
+          ArtifactName: 'CodeAnalysisLogs'
+          publishLocation: 'Container'
 
 
 # ------------------------------------------------------------

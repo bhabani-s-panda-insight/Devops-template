@@ -1,7 +1,7 @@
 
 # ============================================================
 # Standard CI Pipeline Template
-# Orchestrates Build -> Test -> Produce Artifacts
+# Orchestrates Build -> Test & Security -> Produce Artifacts
 # Supports both .NET and Node.js applications
 # ============================================================
 
@@ -56,6 +56,10 @@ parameters:
     type: string
     default: 'drop'
 
+  - name: enableSecurityScan
+    type: boolean
+    default: true
+
 stages:
 
 # ------------------------------------------------------------
@@ -83,22 +87,4 @@ stages:
       nodeVersion: ${{ parameters.nodeVersion }}
       appDirectory: ${{ parameters.appDirectory }}
       artifactName: ${{ parameters.artifactName }}
-
-
-# ============================================================
-# Security Scanning (Code, Secrets & Dependencies)
-# ============================================================
-- ${{ if eq(parameters.enableSecurityScan, true) }}:
-  - task: MicrosoftSecurityDevOps@1
-    displayName: 'Microsoft Security DevOps Scan'
-    inputs:
-      categories: 'code,secrets,dependencies'
-      break: false
-
-  - task: PublishBuildArtifacts@1
-    displayName: 'Publish Security Analysis Logs (SARIF)'
-    condition: always()
-    inputs:
-      PathtoPublish: '$(Agent.BuildDirectory)/_msdo'
-      ArtifactName: 'CodeAnalysisLogs'
-      publishLocation: 'Container'
+      enableSecurityScan: ${{ parameters.enableSecurityScan }}
