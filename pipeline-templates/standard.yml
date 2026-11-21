@@ -42,7 +42,7 @@ stages:
 # ------------------------------------------------------------
 # REUSABLE BUILD TEMPLATE
 # ------------------------------------------------------------
-- template: pipeline-templates/build/dotnet_build.yml
+- template: pipeline-templates/build/dotnet_build.yml@templates
   parameters:
     poolName: ${{ parameters.poolName }}
     dotnetVersion: ${{ parameters.dotnetVersion }}
