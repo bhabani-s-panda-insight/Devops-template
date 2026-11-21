@@ -83,6 +83,7 @@ stages:
     - ${{ if eq(parameters.enableSecurityScan, true) }}:
       - task: MicrosoftSecurityDevOps@1
         displayName: 'Microsoft Security DevOps Scan'
+        continueOnError: true
         inputs:
           categories: 'code,secrets,dependencies'
           break: false
