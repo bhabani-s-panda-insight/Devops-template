@@ -2,13 +2,22 @@
 # ============================================================
 # Standard CI Pipeline Template
 # Orchestrates Build -> Test -> Produce Artifacts
+# Supports both .NET and Node.js applications
 # ============================================================
 
 parameters:
+  - name: projectType
+    type: string
+    default: 'dotnet'
+    values:
+      - 'dotnet'
+      - 'node'
+
   - name: poolName
     type: string
     default: 'devops-prac-managed-pool'
 
+  # .NET specific parameters
   - name: dotnetVersion
     type: string
     default: '8.0.x'
@@ -33,6 +42,16 @@ parameters:
     type: string
     default: 'src/PublicApi/PublicApi.csproj'
 
+  # Node.js specific parameters
+  - name: nodeVersion
+    type: string
+    default: '24.x'
+
+  - name: appDirectory
+    type: string
+    default: 'frontend'
+
+  # Shared parameters
   - name: artifactName
     type: string
     default: 'drop'
@@ -40,15 +59,27 @@ parameters:
 stages:
 
 # ------------------------------------------------------------
-# REUSABLE BUILD TEMPLATE
+# .NET BUILD TEMPLATE
 # ------------------------------------------------------------
-- template: build/dotnet_build.yml
-  parameters:
-    poolName: ${{ parameters.poolName }}
-    dotnetVersion: ${{ parameters.dotnetVersion }}
-    buildConfiguration: ${{ parameters.buildConfiguration }}
-    solutionPath: ${{ parameters.solutionPath }}
-    testProjectPath: ${{ parameters.testProjectPath }}
-    webProjectPath: ${{ parameters.webProjectPath }}
-    apiProjectPath: ${{ parameters.apiProjectPath }}
-    artifactName: ${{ parameters.artifactName }}
+- ${{ if eq(parameters.projectType, 'dotnet') }}:
+  - template: build/dotnet_build.yml
+    parameters:
+      poolName: ${{ parameters.poolName }}
+      dotnetVersion: ${{ parameters.dotnetVersion }}
+      buildConfiguration: ${{ parameters.buildConfiguration }}
+      solutionPath: ${{ parameters.solutionPath }}
+      testProjectPath: ${{ parameters.testProjectPath }}
+      webProjectPath: ${{ parameters.webProjectPath }}
+      apiProjectPath: ${{ parameters.apiProjectPath }}
+      artifactName: ${{ parameters.artifactName }}
+
+# ------------------------------------------------------------
+# NODE.JS BUILD TEMPLATE
+# ------------------------------------------------------------
+- ${{ if eq(parameters.projectType, 'node') }}:
+  - template: build/node_build.yml
+    parameters:
+      poolName: ${{ parameters.poolName }}
+      nodeVersion: ${{ parameters.nodeVersion }}
+      appDirectory: ${{ parameters.appDirectory }}
+      artifactName: ${{ parameters.artifactName }}

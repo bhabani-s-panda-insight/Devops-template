@@ -1,0 +1,116 @@
+
+# ============================================================
+# Reusable Node.js Build Template
+# Build -> Test -> Produce Artifacts
+# ============================================================
+
+parameters:
+  - name: poolName
+    type: string
+    default: 'devops-prac-managed-pool'
+
+  - name: nodeVersion
+    type: string
+    default: '24.x'
+
+  - name: appDirectory
+    type: string
+    default: 'frontend'
+
+  - name: artifactName
+    type: string
+    default: 'drop'
+
+stages:
+
+# ------------------------------------------------------------
+# STAGE 1: BUILD
+# ------------------------------------------------------------
+- stage: Build
+  displayName: 'Stage 1: Build'
+  jobs:
+  - job: BuildJob
+    displayName: 'Compile Application'
+    pool:
+      name: ${{ parameters.poolName }}
+    steps:
+
+    - task: NodeTool@0
+      displayName: 'Install Node.js'
+      inputs:
+        versionSpec: '${{ parameters.nodeVersion }}'
+
+    - script: |
+        cd ${{ parameters.appDirectory }}
+        npm ci --prefer-offline --no-audit
+        npm run build
+      displayName: 'Install Dependencies and Build Application'
+
+
+# ------------------------------------------------------------
+# STAGE 2: TEST
+# ------------------------------------------------------------
+- stage: Test
+  displayName: 'Stage 2: Test'
+  dependsOn: Build
+  condition: succeeded()
+  jobs:
+  - job: TestJob
+    displayName: 'Run Linting and Type Checking'
+    pool:
+      name: ${{ parameters.poolName }}
+    steps:
+
+    - task: NodeTool@0
+      displayName: 'Install Node.js'
+      inputs:
+        versionSpec: '${{ parameters.nodeVersion }}'
+
+    - script: |
+        cd ${{ parameters.appDirectory }}
+        npm ci --prefer-offline --no-audit
+        npm run lint
+        npx tsc --noEmit
+      displayName: 'Run Lint and TypeScript Checks'
+
+
+# ------------------------------------------------------------
+# STAGE 3: PRODUCE ARTIFACTS
+# ------------------------------------------------------------
+- stage: ProduceArtifacts
+  displayName: 'Stage 3: Produce Artifacts'
+  dependsOn: Test
+  condition: succeeded()
+  jobs:
+  - job: PackageAndPublishJob
+    displayName: 'Package and Publish Artifacts'
+    pool:
+      name: ${{ parameters.poolName }}
+    steps:
+
+    - task: NodeTool@0
+      displayName: 'Install Node.js'
+      inputs:
+        versionSpec: '${{ parameters.nodeVersion }}'
+
+    - script: |
+        cd ${{ parameters.appDirectory }}
+        npm ci --prefer-offline --no-audit
+        npm run build
+      displayName: 'Prepare Production Build'
+
+    - task: ArchiveFiles@2
+      displayName: 'Archive Application Files'
+      inputs:
+        rootFolderOrFile: '$(Build.SourcesDirectory)/${{ parameters.appDirectory }}'
+        includeRootFolder: false
+        archiveType: 'zip'
+        archiveFile: '$(Build.ArtifactStagingDirectory)/app.zip'
+        replaceExistingArchive: true
+
+    - task: PublishBuildArtifacts@1
+      displayName: 'Publish Artifact'
+      inputs:
+        PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+        ArtifactName: '${{ parameters.artifactName }}'
+        publishLocation: 'Container'
