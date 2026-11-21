@@ -99,6 +99,13 @@ stages:
         npm run build
       displayName: 'Prepare Production Build'
 
+    - script: |
+        if ! command -v zip &> /dev/null; then
+          echo "zip utility not found. Installing zip..."
+          sudo apt-get update -y && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y zip
+        fi
+      displayName: 'Ensure zip utility is installed'
+
     - task: ArchiveFiles@2
       displayName: 'Archive Application Files'
       inputs:
