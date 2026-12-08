@@ -1,1 +1,0 @@
-This ia basic reusable devOps template that can be used for multiple applications.
